@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none';">
+<title>MyVault 0.3</title>
+<style>
+:root{--bg:#0b1220;--panel:#111d30;--panel2:#17263d;--line:#2a3b55;--text:#edf3fb;--muted:#9aabc2;--blue:#83b4ff;--green:#78d7b4;--warn:#f4d38a;--danger:#ff9b9b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+button,input,textarea,select{font:inherit}button{cursor:pointer}.hidden{display:none!important}
+.wrap{max-width:860px;margin:auto;padding:18px}.brand{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+.logo{width:38px;height:38px;border-radius:11px;background:linear-gradient(145deg,#8fc1ff,#627ce8);display:grid;place-items:center;color:#091426;font-weight:900}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px}.narrow{max-width:500px;margin:4vh auto}
+.eyebrow{color:var(--green);font-size:11px;letter-spacing:1.4px;font-weight:700}.muted{color:var(--muted)}h1{font-size:24px;margin:4px 0 8px}h2{font-size:18px;margin:0 0 10px}
+.field{display:block;margin:12px 0}.field span{display:block;color:var(--muted);font-size:13px;margin-bottom:5px}
+.field input,.field textarea,.field select{width:100%;padding:11px;border-radius:10px;border:1px solid var(--line);background:#08101d;color:var(--text)}
+.btn{border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:9px 13px;border-radius:10px;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn.primary{background:linear-gradient(135deg,#8dbdff,#6d8ff1);color:#081326;border:0;font-weight:700}.btn.danger{border-color:#75454a;color:#ffb8b8;background:#2a1519}.btn.sm{padding:6px 10px;font-size:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}
+.notice{padding:12px;border-radius:10px;background:#302817;border:1px solid #62502b;color:#f5dda3;font-size:13px;margin:12px 0}
+.error{color:#ffaaaa;font-size:13px;min-height:18px;margin-top:4px}.tiny{font-size:12px}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.item{padding:14px;border:1px solid var(--line);background:#142238;border-radius:13px;cursor:pointer}.item:hover{border-color:#6688b7}
+.tag{font-size:11px;color:#b6d1ff;background:#203654;border-radius:20px;padding:2px 8px;display:inline-block;margin:4px 0}
+.tag.warn{color:#332200;background:var(--warn);font-weight:700}.tag.danger{color:#3b0909;background:var(--danger);font-weight:700}.tag.ok{color:#06291e;background:var(--green);font-weight:700}
+.empty{grid-column:1/-1;text-align:center;padding:24px;color:var(--muted);border:1px dashed var(--line);border-radius:12px}
+.modalback{position:fixed;inset:0;background:#020712e0;display:none;align-items:center;justify-content:center;padding:16px;z-index:20}.modalback.show{display:flex}
+.modal{width:min(520px,100%);max-height:90vh;overflow:auto;background:var(--panel);border:1px solid #3b506f;border-radius:16px;padding:20px}
+.keybox,.detail-box{background:#08101d;border:1px solid var(--line);padding:12px;border-radius:10px;overflow-wrap:anywhere;white-space:pre-wrap;font-size:13px}
+.rem-row{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:6px;margin-bottom:6px}.rem-row input,.rem-row select{padding:7px;font-size:12px}
+@media(max-width:600px){.cards{grid-template-columns:1fr}.rem-row{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<style>
+.hidden { display: none !important; }
+</style>
+<body>
+<div class="wrap">
+  <div class="brand">
+    <div class="row"><div class="logo">◆</div><div><b>MyVault 0.3</b><div class="muted tiny">OFFLINE · ENCRYPTED · LOCAL</div></div></div>
+    <div id="sessionTimer" class="muted tiny hidden"></div>
+  </div>
+
+  <section id="setup" class="panel narrow hidden">
+    <div class="eyebrow">FIRST-TIME SETUP</div><h1>สร้างตู้นิรภัยส่วนตัว</h1>
+    <div class="notice">เก็บข้อมูลแบบเข้ารหัส AES-GCM 256-bit ในอุปกรณ์นี้เท่านั้น ไม่มี Cloud</div>
+    <label class="field"><span>Master Password (อย่างน้อย 12 ตัวอักษร)</span><input id="newPass" type="password"></label>
+    <label class="field"><span>ยืนยัน Master Password</span><input id="confirmPass" type="password"></label>
+    <div id="setupErr" class="error"></div>
+    <button id="createVault" class="btn primary" style="width:100%">สร้าง MyVault</button>
+  </section>
+
+  <section id="recovery" class="panel narrow hidden">
+    <div class="eyebrow">RECOVERY KEY</div><h1>บันทึกกุญแจกู้คืน</h1>
+    <div class="notice">จดเก็บกุญแจนี้ไว้ในที่ปลอดภัย ใช้กู้คืนเมื่อลืม Master Password</div>
+    <div id="recoveryKey" class="keybox" style="font-family:monospace;user-select:all"></div>
+    <label class="field"><input id="savedKey" type="checkbox"> ฉันจดบันทึก Recovery Key ไว้แล้ว</label>
+    <button id="finishSetup" class="btn primary" style="width:100%" disabled>ไปยัง MyVault</button>
+  </section>
+
+  <section id="unlock" class="panel narrow hidden">
+    <div class="eyebrow">WELCOME BACK</div><h1>ปลดล็อก MyVault</h1>
+    <label class="field"><span>Master Password</span><input id="unlockPass" type="password"></label>
+    <div id="unlockErr" class="error"></div>
+    <div class="row"><button id="unlockBtn" class="btn primary">ปลดล็อก</button><button id="recoverBtn" class="btn">ใช้ Recovery Key</button></div>
+  </section>
+
+  <section id="recoverPanel" class="panel narrow hidden">
+    <div class="eyebrow">ACCOUNT RECOVERY</div><h1>กู้คืนด้วย Recovery Key</h1>
+    <label class="field"><span>Recovery Key</span><input id="recoverInput"></label>
+    <label class="field"><span>ตั้ง Master Password ใหม่ (12+ ตัวอักษร)</span><input id="resetPass" type="password"></label>
+    <div id="recoverErr" class="error"></div>
+    <div class="row"><button id="doRecover" class="btn primary">กู้คืน</button><button id="backUnlock" class="btn">ย้อนกลับ</button></div>
+  </section>
+
+  <section id="vault" class="hidden">
+    <div class="row between" style="margin-bottom:16px">
+      <h1 id="viewTitle" style="margin:0">หน้าหลัก</h1>
+      <div class="row">
+        <button id="notifPermBtn" class="btn sm">🔔 สิทธิ์แจ้งเตือน</button>
+        <button id="backupBtn" class="btn sm">สำรองข้อมูล</button>
+        <button id="importBtn" class="btn sm">กู้คืนไฟล์</button>
+        <button id="lockBtn" class="btn danger sm">ล็อก</button>
+      </div>
+    </div>
+
+    <div id="homeView">
+      <div class="panel" style="margin-bottom:16px">
+        <div class="row between" style="margin-bottom:8px"><h2>⏳ สรุปรายการใกล้หมดอายุ</h2><button id="quickAddBtn" class="btn primary sm">＋ เพิ่มรายการ</button></div>
+        <div id="homeSummaryList" class="cards"></div>
+      </div>
+      <div class="row between" style="margin-bottom:10px"><h2>📂 หมวดหมู่</h2><button id="addCatBtn" class="btn sm">＋ เพิ่มหมวดหมู่</button></div>
+      <div id="categoryGrid" class="cards"></div>
+    </div>
+
+    <div id="categoryView" class="hidden">
+      <div class="row between" style="margin-bottom:14px">
+        <button id="backToHomeBtn" class="btn sm">← กลับหน้าหลัก</button>
+        <div class="row"><button id="editCatBtn" class="btn sm">แก้ไขหมวด</button><button id="delCatBtn" class="btn danger sm">ลบหมวด</button><button id="addItemInCatBtn" class="btn primary sm">＋ เพิ่มรายการ</button></div>
+      </div>
+      <div id="categoryItemList" class="cards"></div>
+    </div>
+
+    <div id="detailView" class="hidden">
+      <div class="row between" style="margin-bottom:14px">
+        <button id="backToCatBtn" class="btn sm">← ย้อนกลับ</button>
+        <div class="row"><button id="editItemBtn" class="btn sm">✏️ แก้ไข</button><button id="deleteItemBtn" class="btn danger sm">🗑️ ลบ</button></div>
+      </div>
+      <div class="panel">
+        <span id="detCatBadge" class="tag"></span>
+        <h2 id="detTitle" style="font-size:20px;margin-top:6px"></h2>
+        <div id="detExpiryBox" class="hidden" style="margin:10px 0"><span class="muted tiny">วันหมดอายุ:</span> <strong id="detExpiryDate"></strong> <span id="detExpiryStatus" class="tag"></span></div>
+        <div id="detImageBox" class="hidden" style="margin:10px 0">
+          <div id="detImageUrlText" class="keybox" style="margin-bottom:8px"></div>
+          <div class="row"><a id="detOpenLinkBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn primary sm">🔗 เปิดลิงก์รูปภาพ</a><button id="detTogglePreviewBtn" type="button" class="btn sm">👁️ ดูตัวอย่างภาพ</button></div>
+          <div id="detImagePreviewWrap" class="hidden" style="margin-top:10px"><img id="detImagePreview" alt="Preview" style="max-width:100%;border-radius:10px"></div>
+        </div>
+        <div id="detDetails" class="detail-box" style="margin-top:10px"></div>
+        <div id="detRemindersBox" class="hidden" style="margin-top:14px"><h3>🔔 ตารางแจ้งเตือน</h3><div id="detRemindersList"></div></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<input id="fileInput" type="file" accept="application/json,.json" class="hidden">
+
+<div id="itemModal" class="modalback"><div class="modal">
+  <div class="row between"><h2 id="itemModalTitle">เพิ่มรายการ</h2><button class="btn sm" data-close="itemModal">×</button></div>
+  <div class="field"><span>หมวดหมู่</span><select id="fCategory"></select></div>
+  <div class="field"><span>ประเภท</span><select id="fType"><option value="expiry">⏳ เอกสารมีวันหมดอายุ</option><option value="imagelink">🖼️ ลิงก์รูปภาพ (URL)</option><option value="general">🔐 ข้อมูลทั่วไป / รหัสลับ</option></select></div>
+  <div class="field"><span>ชื่อรายการ *</span><input id="fName" maxlength="120"></div>
+  <div id="fImageWrap" class="hidden"><div class="field"><span>URL รูปภาพ *</span><input id="fImageUrl" type="url"></div></div>
+  <div id="fExpiryWrap" class="hidden">
+    <div class="field"><span>วันหมดอายุ *</span><input id="fExpiryDate" type="date"></div>
+    <div class="row between" style="margin:8px 0"><span class="muted tiny">เวลาแจ้งเตือน</span><button id="addReminderRowBtn" type="button" class="btn sm">＋ เพิ่มเวลา</button></div>
+    <div id="reminderRowsContainer"></div>
+  </div>
+  <div class="field"><span>รายละเอียด</span><textarea id="fDetails" rows="3"></textarea></div>
+  <div id="itemFormErr" class="error"></div>
+  <div class="row" style="margin-top:12px"><button type="button" class="btn" data-close="itemModal">ยกเลิก</button><button id="saveItemBtn" type="button" class="btn primary">บันทึก</button></div>
+</div></div>
+
+<div id="catModal" class="modalback"><div class="modal">
+  <div class="row between"><h2 id="catModalTitle">หมวดหมู่</h2><button class="btn sm" data-close="catModal">×</button></div>
+  <div class="field"><span>ชื่อหมวดหมู่ *</span><input id="cName" maxlength="60"></div>
+  <div class="field"><span>กลุ่ม</span><select id="cGroup"><option value="หมดอายุ">หมดอายุ</option><option value="รูปภาพ">รูปภาพ</option><option value="ทั่วไป">ทั่วไป</option></select></div>
+  <div class="field"><span>ไอคอน</span><input id="cIcon" maxlength="4" value="📁"></div>
+  <div id="catFormErr" class="error"></div>
+  <div class="row" style="margin-top:12px"><button type="button" class="btn" data-close="catModal">ยกเลิก</button><button id="saveCatBtn" type="button" class="btn primary">บันทึก</button></div>
+</div></div>
+
+<div id="restoreModal" class="modalback"><div class="modal">
+  <div class="row between"><h2>ยืนยันการกู้คืน</h2><button class="btn sm" data-close="restoreModal">×</button></div>
+  <div class="notice">คำเตือน: จะเขียนทับข้อมูลปัจจุบันทั้งหมด</div>
+  <div id="restoreSummary" class="detail-box"></div>
+  <div class="field"><span>Master Password ของไฟล์สำรอง</span><input id="restorePass" type="password"></div>
+  <div id="restoreErr" class="error"></div>
+  <div class="row" style="margin-top:12px"><button type="button" class="btn" data-close="restoreModal">ยกเลิก</button><button id="confirmRestoreBtn" type="button" class="btn danger">ยืนยันเขียนทับ</button></div>
+</div></div>
+
+<script>
+(() => {
+  'use strict';
+  const CFG = { ITER: 600000, HASH: 'SHA-256', ALGO: 'AES-GCM', LEN: 256, SALT: 16, IV: 12 };
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  const $ = id => document.getElementById(id);
+
+  function bufToB64(b) { let s = ''; new Uint8Array(b).forEach(x => s += String.fromCharCode(x)); return btoa(s); }
+  function b64ToBuf(s) { const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a.buffer; }
+  function rnd(n) { return crypto.getRandomValues(new Uint8Array(n)); }
+  function genRecKey() { return Array.from(rnd(24)).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase().match(/.{1,4}/g).join('-'); }
+
+  async function deriveKEK(pass, salt, iter = CFG.ITER) {
+    const k = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, new Array('deriveKey'));
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: iter, hash: CFG.HASH }, k, { name: CFG.ALGO, length: CFG.LEN }, false, new Array('wrapKey', 'unwrapKey'));
+  }
+  async function genVaultKey() { return crypto.subtle.generateKey({ name: CFG.ALGO, length: CFG.LEN }, true, new Array('encrypt', 'decrypt')); }
+  async function wrapKey(vk, kek) { const iv = rnd(CFG.IV), d = await crypto.subtle.wrapKey('raw', vk, kek, { name: CFG.ALGO, iv }); return { iv: bufToB64(iv), data: bufToB64(d) }; }
+  async function unwrapKey(w, kek) { return crypto.subtle.unwrapKey('raw', b64ToBuf(w.data), kek, { name: CFG.ALGO, iv: new Uint8Array(b64ToBuf(w.iv)) }, { name: CFG.ALGO, length: CFG.LEN }, true, new Array('encrypt', 'decrypt')); }
+  async function encObj(o, vk) { const iv = rnd(CFG.IV), c = await crypto.subtle.encrypt({ name: CFG.ALGO, iv }, vk, enc.encode(JSON.stringify(o))); return { iv: bufToB64(iv), ciphertext: bufToB64(c) }; }
+  async function decObj(e, vk) { const p = await crypto.subtle.decrypt({ name: CFG.ALGO, iv: new Uint8Array(b64ToBuf(e.iv)) }, vk, b64ToBuf(e.ciphertext)); return JSON.parse(dec.decode(p)); }
+
+  function openDB() {
+    return new Promise((res, rej) => {
+      const r = indexedDB.open('MyVaultDB', 1);
+      r.onupgradeneeded = e => { if (!e.target.result.objectStoreNames.contains('vault_store')) e.target.result.createObjectStore('vault_store'); };
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    });
+  }
+  async function dbGet(k) { const db = await openDB(); return new Promise((res, rej) => { const q = db.transaction('vault_store', 'readonly').objectStore('vault_store').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
+  async function dbPut(entries) { const db = await openDB(); return new Promise((res, rej) => { const tx = db.transaction('vault_store', 'readwrite'), s = tx.objectStore('vault_store'); Object.entries(entries).forEach(([k, v]) => s.put(v, k)); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); }
+
+  function defaultData() {
+    return {
+      schemaVersion: '0.3',
+      categories: new Array(
+        { id: 'cat_driver', name: 'ใบขับขี่', group: 'หมดอายุ', icon: '🪪' },
+        { id: 'cat_idcard', name: 'บัตรประชาชน', group: 'หมดอายุ', icon: '🆔' },
+        { id: 'cat_other', name: 'เอกสารอื่น ๆ', group: 'หมดอายุ', icon: '📄' },
+        { id: 'cat_img', name: 'ลิงก์รูปภาพ', group: 'รูปภาพ', icon: '🖼️' },
+        { id: 'cat_gen', name: 'ข้อมูลทั่วไป', group: 'ทั่วไป', icon: '🔐' }
+      ),
+      items: new Array()
+    };
+  }
+  function migrate(raw) {
+    if (!raw || typeof raw !== 'object') return defaultData();
+    if (Array.isArray(raw)) {
+      const d = defaultData();
+      d.items = raw.map(x => ({ id: x.id || crypto.randomUUID(), categoryId: 'cat_gen', type: 'general', name: String(x.name || 'รายการเดิม'), details: String(x.details || x.secret || ''), imageUrl: '', expiryDate: '', reminders: new Array(), updatedAt: Date.now() }));
+      return d;
+    }
+    return {
+      schemaVersion: '0.3',
+      categories: Array.isArray(raw.categories) && raw.categories.length ? raw.categories : defaultData().categories,
+      items: Array.isArray(raw.items) ? raw.items : new Array()
+    };
+  }
+
+  const Notif = {
+    isIOS() { return !!(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications); },
+    async reqPerm() {
+      if (this.isIOS()) return (await window.Capacitor.Plugins.LocalNotifications.requestPermissions()).display === 'granted';
+      if ('Notification' in window) return (await Notification.requestPermission()) === 'granted';
+      return false;
+    },
+    async sync(items) {
+      const list = new Array(); let nid = 1000;
+      for (const it of items) {
+        if (it.type !== 'expiry' || !it.expiryDate || !Array.isArray(it.reminders)) continue;
+        for (const r of it.reminders) {
+          if (!r.time) continue;
+          const parts = r.time.split(':').map(Number);
+          const dt = new Date(it.expiryDate + 'T00:00:00');
+          dt.setDate(dt.getDate() - Number(r.daysBefore || 0));
+          dt.setHours(parts[0] || 9, parts[1] || 0, 0, 0);
+          if (dt.getTime() > Date.now() || (r.repeat && r.repeat !== 'none')) {
+            const sch = { at: dt, allowWhileIdle: true };
+            if (r.repeat === 'daily') sch.every = 'day';
+            if (r.repeat === 'weekly') sch.every = 'week';
+            if (r.repeat === 'monthly') sch.every = 'month';
+            if (r.repeat === 'yearly') sch.every = 'year';
+            list.push({ id: nid++, title: 'แจ้งเตือน: ' + it.name, body: 'ครบกำหนด ' + it.expiryDate + ' (' + r.time + ')', schedule: sch });
+          }
+        }
+      }
+      if (this.isIOS()) {
+        const LN = window.Capacitor.Plugins.LocalNotifications, p = await LN.getPending();
+        if (p && p.notifications && p.notifications.length) await LN.cancel({ notifications: p.notifications });
+        if (list.length) await LN.schedule({ notifications: list });
+      }
+    }
+  };
+
+  let st = { vk: null, meta: null, data: null, view: 'home', catId: null, itemId: null, editItem: null, editCat: null, pending: null, act: Date.now(), timer: null };
+  function showScreen(id) { new Array('setup', 'recovery', 'unlock', 'recoverPanel', 'vault').forEach(s => $(s) && $(s).classList.toggle('hidden', s !== id)); }
+  function openM(id) { $(id) && $(id).classList.add('show'); }
+  function closeM(id) { $(id) && $(id).classList.remove('show'); }
+  document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => closeM(b.dataset.close));
+
+  function lock() {
+    st.vk = null; st.data = null; clearInterval(st.timer);
+    if ($('sessionTimer')) $('sessionTimer').classList.add('hidden');
+    if ($('unlockPass')) $('unlockPass').value = '';
+    if ($('unlockErr')) $('unlockErr').textContent = '';
+    showScreen('unlock');
+  }
+  function startTimer() {
+    clearInterval(st.timer); st.act = Date.now();
+    if ($('sessionTimer')) $('sessionTimer').classList.remove('hidden');
+    st.timer = setInterval(() => {
+      const rem = Math.max(0, 300000 - (Date.now() - st.act));
+      if ($('sessionTimer')) $('sessionTimer').textContent = 'ล็อกใน ' + Math.floor(rem / 60000) + ':' + String(Math.floor((rem % 60000) / 1000)).padStart(2, '0');
+      if (rem <= 0) lock();
+    }, 1000);
+  }
+  new Array('click', 'keydown', 'touchstart').forEach(e => document.addEventListener(e, () => st.act = Date.now(), { passive: true }));
+
+  function expBadge(d) {
+    const t = new Date(); t.setHours(0, 0, 0, 0);
+    const diff = Math.round((new Date(d + 'T00:00:00') - t) / 86400000);
+    if (diff < 0) return { t: 'หมดอายุแล้ว ' + Math.abs(diff) + ' วัน', c: 'danger', diff };
+    if (diff === 0) return { t: 'หมดอายุวันนี้!', c: 'danger', diff };
+    if (diff <= 30) return { t: 'เหลือ ' + diff + ' วัน', c: 'warn', diff };
+    return { t: 'เหลือ ' + diff + ' วัน', c: 'ok', diff };
+  }
+  function validUrl(u) { try { const x = new URL(u); return x.protocol === 'https:' || x.protocol === 'http:'; } catch { return false; } }
+  async function saveAll() { await dbPut({ encrypted_data: await encObj(st.data, st.vk) }); await Notif.sync(st.data.items); }
+
+  function nav(v, opts = {}) {
+    st.view = v;
+    if (opts.catId !== undefined) st.catId = opts.catId;
+    if (opts.itemId !== undefined) st.itemId = opts.itemId;
+    $('homeView').classList.toggle('hidden', v !== 'home');
+    $('categoryView').classList.toggle('hidden', v !== 'category');
+    $('detailView').classList.toggle('hidden', v !== 'detail');
+    if (v === 'home') { $('viewTitle').textContent = 'หน้าหลักคลังข้อมูล'; renderHome(); }
+    if (v === 'category') { const c = st.data.categories.find(x => x.id === st.catId); $('viewTitle').textContent = c ? c.icon + ' ' + c.name : 'หมวดหมู่'; renderCat(); }
+    if (v === 'detail') { $('viewTitle').textContent = 'รายละเอียดรายการ'; renderDet(); }
+  }
+
+  function renderHome() {
+    const sum = $('homeSummaryList');
+    if (sum) {
+      sum.textContent = '';
+      const exps = st.data.items.filter(x => x.type === 'expiry' && x.expiryDate).map(x => ({ x, b: expBadge(x.expiryDate) })).sort((a, b) => a.b.diff - b.b.diff).slice(0, 2);
+      if (!exps.length) { const e = document.createElement('div'); e.className = 'empty'; e.textContent = 'ยังไม่มีรายการวันหมดอายุ'; sum.appendChild(e); }
+      else exps.forEach(({ x, b }) => {
+        const c = document.createElement('div'); c.className = 'item';
+        const s = document.createElement('strong'); s.textContent = x.name;
+        const g = document.createElement('span'); g.className = 'tag ' + b.c; g.textContent = b.t + ' (' + x.expiryDate + ')';
+        c.append(s, g); c.onclick = () => nav('detail', { catId: x.categoryId, itemId: x.id }); sum.appendChild(c);
+      });
+    }
+    const grid = $('categoryGrid'); grid.textContent = '';
+    st.data.categories.forEach(cat => {
+      const cnt = st.data.items.filter(i => i.categoryId === cat.id).length;
+      const c = document.createElement('div'); c.className = 'item';
+      const r = document.createElement('div'); r.className = 'row between';
+      const s = document.createElement('strong'); s.textContent = cat.icon + ' ' + cat.name;
+      const g = document.createElement('span'); g.className = 'tag'; g.textContent = cnt + ' รายการ';
+      r.append(s, g); c.appendChild(r); c.onclick = () => nav('category', { catId: cat.id }); grid.appendChild(c);
+    });
+  }
+
+  function renderCat() {
+    const list = $('categoryItemList'); list.textContent = '';
+    const items = st.data.items.filter(i => i.categoryId === st.catId);
+    if (!items.length) { const e = document.createElement('div'); e.className = 'empty'; e.textContent = 'ยังไม่มีรายการในหมวดนี้'; list.appendChild(e); return; }
+    items.forEach(it => {
+      const c = document.createElement('div'); c.className = 'item';
+      const s = document.createElement('strong'); s.textContent = it.name; c.appendChild(s);
+      if (it.type === 'expiry' && it.expiryDate) { const b = expBadge(it.expiryDate), g = document.createElement('span'); g.className = 'tag ' + b.c; g.textContent = it.expiryDate + ' (' + b.t + ')'; c.appendChild(g); }
+      if (it.type === 'imagelink') { const g = document.createElement('span'); g.className = 'tag'; g.textContent = '🖼️ ลิงก์รูปภาพ'; c.appendChild(g); }
+      c.onclick = () => nav('detail', { itemId: it.id }); list.appendChild(c);
+    });
+  }
+
+  function renderDet() {
+    const it = st.data.items.find(i => i.id === st.itemId); if (!it) return nav('category');
+    const cat = st.data.categories.find(c => c.id === it.categoryId);
+    $('detCatBadge').textContent = cat ? cat.icon + ' ' + cat.name : 'ทั่วไป';
+    $('detTitle').textContent = it.name;
+    $('detDetails').textContent = it.details || '(ไม่มีรายละเอียด)';
+    $('detExpiryBox').classList.toggle('hidden', !(it.type === 'expiry' && it.expiryDate));
+    if (it.type === 'expiry' && it.expiryDate) { const b = expBadge(it.expiryDate); $('detExpiryDate').textContent = it.expiryDate; $('detExpiryStatus').className = 'tag ' + b.c; $('detExpiryStatus').textContent = b.t; }
+    $('detImagePreviewWrap').classList.add('hidden'); $('detImagePreview').removeAttribute('src');
+    $('detImageBox').classList.toggle('hidden', !(it.type === 'imagelink' && it.imageUrl));
+    if (it.type === 'imagelink' && it.imageUrl) { $('detImageUrlText').textContent = it.imageUrl; $('detOpenLinkBtn').href = validUrl(it.imageUrl) ? it.imageUrl : '#'; }
+    const rl = $('detRemindersList'); rl.textContent = '';
+    const hasR = it.type === 'expiry' && Array.isArray(it.reminders) && it.reminders.length > 0;
+    $('detRemindersBox').classList.toggle('hidden', !hasR);
+    if (hasR) it.reminders.forEach(r => { const d = document.createElement('div'); d.className = 'detail-box'; d.style.margin = '6px 0'; d.textContent = '⏰ ล่วงหน้า ' + r.daysBefore + ' วัน · เวลา ' + r.time + ' น. (' + r.repeat + ')'; rl.appendChild(d); });
+  }
+
+  function addRemRow(r = { daysBefore: 0, time: '09:00', repeat: 'none' }) {
+    const row = document.createElement('div'); row.className = 'rem-row';
+    const dSel = document.createElement('select');
+    new Array({ v: 0, t: 'วันที่กำหนด' }, { v: 1, t: 'ล่วงหน้า 1 วัน' }, { v: 3, t: 'ล่วงหน้า 3 วัน' }, { v: 7, t: 'ล่วงหน้า 7 วัน' }, { v: 30, t: 'ล่วงหน้า 30 วัน' }).forEach(o => { const op = document.createElement('option'); op.value = o.v; op.textContent = o.t; if (Number(r.daysBefore) === o.v) op.selected = true; dSel.appendChild(op); });
+    const tInp = document.createElement('input'); tInp.type = 'time'; tInp.value = r.time || '09:00';
+    const rSel = document.createElement('select');
+    new Array({ v: 'none', t: 'ไม่ซ้ำ' }, { v: 'daily', t: 'ทุกวัน' }, { v: 'weekly', t: 'ทุกสัปดาห์' }, { v: 'monthly', t: 'ทุกเดือน' }, { v: 'yearly', t: 'ทุกปี' }).forEach(o => { const op = document.createElement('option'); op.value = o.v; op.textContent = o.t; if ((r.repeat || 'none') === o.v) op.selected = true; rSel.appendChild(op); });
+    const del = document.createElement('button'); del.type = 'button'; del.className = 'btn danger sm'; del.textContent = 'ลบ'; del.onclick = () => row.remove();
+    row.append(dSel, tInp, rSel, del); $('reminderRowsContainer').appendChild(row);
+  }
+
+  function syncForm() { const t = $('fType').value; $('fExpiryWrap').classList.toggle('hidden', t !== 'expiry'); $('fImageWrap').classList.toggle('hidden', t !== 'imagelink'); }
+  if ($('fType')) $('fType').onchange = syncForm;
+  if ($('addReminderRowBtn')) $('addReminderRowBtn').onclick = () => addRemRow({ daysBefore: 0, time: '18:00', repeat: 'none' });
+
+  function openItemForm(it = null, defCat = null) {
+    st.editItem = it ? it.id : null; $('itemFormErr').textContent = '';
+    const sel = $('fCategory'); sel.textContent = '';
+    st.data.categories.forEach(c => { const o = document.createElement('option'); o.value = c.id; o.textContent = c.icon + ' ' + c.name; sel.appendChild(o); });
+    const cid = it ? it.categoryId : (defCat || st.data.categories.at(0).id); sel.value = cid;
+    const cat = st.data.categories.find(c => c.id === cid);
+    $('fType').value = it ? it.type : (cat && cat.group === 'รูปภาพ' ? 'imagelink' : (cat && cat.group === 'หมดอายุ' ? 'expiry' : 'general'));
+    $('fName').value = it ? it.name : ''; $('fImageUrl').value = it ? it.imageUrl : ''; $('fExpiryDate').value = it ? it.expiryDate : ''; $('fDetails').value = it ? it.details : '';
+    $('reminderRowsContainer').textContent = '';
+    if (it && it.reminders && it.reminders.length) it.reminders.forEach(r => addRemRow(r)); else addRemRow();
+    syncForm(); openM('itemModal');
+  }
+
+  if ($('saveItemBtn')) $('saveItemBtn').onclick = async () => {
+    const name = $('fName').value.trim(), type = $('fType').value, cid = $('fCategory').value, url = $('fImageUrl').value.trim(), exp = $('fExpiryDate').value, det = $('fDetails').value.trim();
+    if (!name) { $('itemFormErr').textContent = 'กรุณากรอกชื่อรายการ'; return; }
+    if (type === 'imagelink' && !validUrl(url)) { $('itemFormErr').textContent = 'URL รูปภาพไม่ถูกต้อง'; return; }
+    if (type === 'expiry' && !exp) { $('itemFormErr').textContent = 'กรุณาระบุวันหมดอายุ'; return; }
+    const rems = new Array();
+    if (type === 'expiry') document.querySelectorAll('#reminderRowsContainer .rem-row').forEach(r => { const s = r.querySelectorAll('select'), t = r.querySelector('input').value; if (t) rems.push({ id: crypto.randomUUID(), daysBefore: Number(s.item(0).value), time: t, repeat: s.item(1).value }); });
+    const obj = { id: st.editItem || crypto.randomUUID(), categoryId: cid, type, name, details: det, imageUrl: type === 'imagelink' ? url : '', expiryDate: type === 'expiry' ? exp : '', reminders: rems, updatedAt: Date.now() };
+    if (st.editItem) { const i = st.data.items.findIndex(x => x.id === st.editItem); if (i !== -1) st.data.items.splice(i, 1, obj); } else st.data.items.push(obj);
+    await saveAll(); closeM('itemModal'); nav(st.view === 'detail' ? 'detail' : (st.view === 'category' ? 'category' : 'home'), { catId: cid });
+  };
+
+  if ($('saveCatBtn')) $('saveCatBtn').onclick = async () => {
+    const n = $('cName').value.trim(), g = $('cGroup').value, ic = $('cIcon').value.trim() || '📁';
+    if (!n) { $('catFormErr').textContent = 'กรุณากรอกชื่อหมวดหมู่'; return; }
+    if (st.editCat) { const c = st.data.categories.find(x => x.id === st.editCat); if (c) { c.name = n; c.group = g; c.icon = ic; } }
+    else st.data.categories.push({ id: 'cat_' + crypto.randomUUID(), name: n, group: g, icon: ic });
+    await saveAll(); closeM('catModal'); nav(st.view);
+  };
+
+  $('createVault').onclick = async () => {
+    const p1 = $('newPass').value, p2 = $('confirmPass').value;
+    if (p1.length < 12) { $('setupErr').textContent = 'รหัสต้องมีอย่างน้อย 12 ตัวอักษร'; return; }
+    if (p1 !== p2) { $('setupErr').textContent = 'รหัสผ่านไม่ตรงกัน'; return; }
+    $('createVault').disabled = true; $('createVault').textContent = 'กำลังเข้ารหัส...';
+    const ms = rnd(CFG.SALT), rs = rnd(CFG.SALT), rk = genRecKey(), vk = await genVaultKey();
+    const meta = { version: '0.3', iterations: CFG.ITER, masterSalt: bufToB64(ms), recoverySalt: bufToB64(rs), wrappedByMaster: await wrapKey(vk, await deriveKEK(p1, ms)), wrappedByRecovery: await wrapKey(vk, await deriveKEK(rk, rs)) };
+    const initD = defaultData();
+    await dbPut({ vault_meta: meta, encrypted_data: await encObj(initD, vk) });
+    st.vk = vk; st.meta = meta; st.data = initD;
+    $('recoveryKey').textContent = rk; showScreen('recovery');
+  };
+  $('savedKey').onchange = e => $('finishSetup').disabled = !e.target.checked;
+  $('finishSetup').onclick = () => { $('recoveryKey').textContent = ''; showScreen('vault'); startTimer(); nav('home'); };
+  if ($('copyRecoveryBtn')) $('copyRecoveryBtn').onclick = async () => { await navigator.clipboard.writeText($('recoveryKey').textContent); $('copyRecoveryBtn').textContent = 'คัดลอกแล้ว!'; };
+
+  $('unlockBtn').onclick = async () => {
+    try {
+      const m = await dbGet('vault_meta'), ed = await dbGet('encrypted_data');
+      const vk = await unwrapKey(m.wrappedByMaster, await deriveKEK($('unlockPass').value, new Uint8Array(b64ToBuf(m.masterSalt)), m.iterations));
+      st.meta = m; st.vk = vk; st.data = migrate(await decObj(ed, vk));
+      $('unlockPass').value = ''; showScreen('vault'); startTimer(); nav('home');
+    } catch { $('unlockErr').textContent = 'รหัสผ่านไม่ถูกต้อง'; }
+  };
+
+  $('recoverBtn').onclick = () => showScreen('recoverPanel');
+  $('backUnlock').onclick = () => showScreen('unlock');
+  $('doRecover').onclick = async () => {
+    const rk = $('recoverInput').value.trim().toUpperCase(), np = $('resetPass').value;
+    if (np.length < 12) { $('recoverErr').textContent = 'รหัสใหม่ต้องมี 12+ ตัวอักษร'; return; }
+    try {
+      const m = await dbGet('vault_meta'), ed = await dbGet('encrypted_data');
+      const vk = await unwrapKey(m.wrappedByRecovery, await deriveKEK(rk, new Uint8Array(b64ToBuf(m.recoverySalt)), m.iterations));
+
+      const d = migrate(await decObj(ed, vk)), nms = rnd(CFG.SALT);
+      const um = { ...m, masterSalt: bufToB64(nms), wrappedByMaster: await wrapKey(vk, await deriveKEK(np, nms, m.iterations)) };
+      await dbPut({ vault_meta: um });
+      st.meta = um; st.vk = vk; st.data = d; showScreen('vault'); startTimer(); nav('home');
+    } catch { $('recoverErr').textContent = 'Recovery Key ไม่ถูกต้อง'; }
+  };
+
+  $('backupBtn').onclick = async () => {
+    const b = new Blob([JSON.stringify({ app: 'MyVault', version: '0.3', exportedAt: new Date().toISOString(), meta: await dbGet('vault_meta'), encrypted_data: await dbGet('encrypted_data') }, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'myvault-backup-' + new Date().toISOString().slice(0, 10) + '.json'; a.click();
+  };
+  $('importBtn').onclick = () => { if ($('fileInput')) { $('fileInput').value = ''; $('fileInput').click(); } };
+  if ($('fileInput')) $('fileInput').onchange = async e => {
+    try {
+      const p = JSON.parse(await e.target.files.item(0).text());
+      if (p.app !== 'MyVault' || !p.meta || !p.encrypted_data) return alert('ไฟล์สำรองไม่ถูกต้อง');
+      st.pending = p; $('restoreSummary').textContent = 'เวอร์ชัน: ' + (p.version || '0.2') + '\nวันที่สำรอง: ' + (p.exportedAt || '-'); openM('restoreModal');
+    } catch { alert('อ่านไฟล์ไม่สำเร็จ'); }
+  };
+  $('confirmRestoreBtn').onclick = async () => {
+    try {
+      const p = st.pending, vk = await unwrapKey(p.meta.wrappedByMaster, await deriveKEK($('restorePass').value, new Uint8Array(b64ToBuf(p.meta.masterSalt)), p.meta.iterations || CFG.ITER));
+      const d = migrate(await decObj(p.encrypted_data, vk)), um = { ...p.meta, version: '0.3' };
+      await dbPut({ vault_meta: um, encrypted_data: await encObj(d, vk) });
+      st.meta = um; st.vk = vk; st.data = d; await Notif.sync(st.data.items); closeM('restoreModal'); nav('home'); alert('กู้คืนสำเร็จ!');
+    } catch { $('restoreErr').textContent = 'รหัสผ่านไม่ถูกต้อง หรือไฟล์เสียหาย'; }
+  };
+
+  $('lockBtn').onclick = lock;
+  $('notifPermBtn').onclick = async () => alert((await Notif.reqPerm()) ? 'อนุญาตแจ้งเตือนแล้ว' : 'ไม่ได้รับสิทธิ์แจ้งเตือน');
+  if ($('quickAddBtn')) $('quickAddBtn').onclick = () => openItemForm();
+  $('addCatBtn').onclick = () => { st.editCat = null; $('cName').value = ''; $('catFormErr').textContent = ''; openM('catModal'); };
+  $('backToHomeBtn').onclick = () => nav('home');
+  $('addItemInCatBtn').onclick = () => openItemForm(null, st.catId);
+  $('editCatBtn').onclick = () => { const c = st.data.categories.find(x => x.id === st.catId); if (c) { st.editCat = c.id; $('cName').value = c.name; $('cGroup').value = c.group; $('cIcon').value = c.icon; openM('catModal'); } };
+  $('delCatBtn').onclick = async () => { if (st.data.categories.length <= 1 || !confirm('ลบหมวดหมู่นี้?')) return; st.data.items = st.data.items.filter(i => i.categoryId !== st.catId); st.data.categories = st.data.categories.filter(c => c.id !== st.catId); await saveAll(); nav('home'); };
+  $('backToCatBtn').onclick = () => nav('category', { catId: st.catId });
+  $('editItemBtn').onclick = () => { const it = st.data.items.find(i => i.id === st.itemId); if (it) openItemForm(it); };
+  $('deleteItemBtn').onclick = async () => { if (!confirm('ลบรายการนี้?')) return; st.data.items = st.data.items.filter(i => i.id !== st.itemId); await saveAll(); nav('category', { catId: st.catId }); };
+  $('detTogglePreviewBtn').onclick = () => { const w = $('detImagePreviewWrap'), im = $('detImagePreview'), it = st.data.items.find(i => i.id === st.itemId); if (!it) return; if (w.classList.contains('hidden')) { im.src = it.imageUrl; w.classList.remove('hidden'); } else { w.classList.add('hidden'); im.removeAttribute('src'); } };
+
+  (async () => { const m = await dbGet('vault_meta'); if (!m) showScreen('setup'); else { st.meta = m; showScreen('unlock'); } })();
+})();
+</script>
+</body>
+</html>
+
